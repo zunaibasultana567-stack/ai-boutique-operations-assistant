@@ -1,5 +1,7 @@
 # 👗 AI Boutique Business Operations Assistant (n8n)
 
+![AI Boutique Operations Assistant banner](boutique-banner.jpg)
+
 A daily AI business assistant for a small boutique owner. Every day it pulls the shop's **sales, payments, expenses and inventory** from Google Sheets, calculates the key numbers, has AI write a short **daily business brief**, and sends it to the owner on **WhatsApp**.
 
 Built with **n8n**, a **Groq LLM**, **Google Sheets** and the **Green API** WhatsApp gateway.
@@ -34,6 +36,10 @@ Generate daily brief (Groq LLM)
       ▼
 Send WhatsApp brief (Green API)
 ```
+
+### 🧩 Workflow in n8n
+
+![AI Boutique Operations Assistant n8n workflow](boutique-workflow.png)
 
 ## 🛠️ Tech Stack
 
