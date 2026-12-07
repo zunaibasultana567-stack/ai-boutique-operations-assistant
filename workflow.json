@@ -1,0 +1,359 @@
+{
+  "name": "AI Boutique Business Operations Assistant",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 21
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        0,
+        0
+      ],
+      "id": "7a819698-c2ba-47e6-a4c4-1a1a9ff6deee",
+      "name": "Schedule Trigger"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_DOCUMENT_ID",
+          "mode": "list",
+          "cachedResultName": "Boutique Business Data"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Expenses",
+          "mode": "list",
+          "cachedResultName": "Expenses"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        240,
+        128
+      ],
+      "id": "c0cb2b5b-3f02-4885-b67f-d22b56ba9e83",
+      "name": "Get Payment Data",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "YOUR_CREDENTIAL_ID",
+          "name": "Your googleSheetsOAuth2Api credential"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_DOCUMENT_ID",
+          "mode": "list",
+          "cachedResultName": "Boutique Business Data"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Sales",
+          "mode": "list",
+          "cachedResultName": "Sales"
+        },
+        "filtersUI": {
+          "values": []
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        224,
+        -224
+      ],
+      "id": "07e2cb64-fa2c-47bf-b1c3-a948c7bb1d4b",
+      "name": "Get Sales Data",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "YOUR_CREDENTIAL_ID",
+          "name": "Your googleSheetsOAuth2Api credential"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_DOCUMENT_ID",
+          "mode": "list",
+          "cachedResultName": "Boutique Business Data"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Payments",
+          "mode": "list",
+          "cachedResultName": "Payments"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        240,
+        -48
+      ],
+      "id": "a5a5205e-b6ef-405f-a436-1eabf10b270e",
+      "name": "Get Expense Data",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "YOUR_CREDENTIAL_ID",
+          "name": "Your googleSheetsOAuth2Api credential"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_DOCUMENT_ID",
+          "mode": "list",
+          "cachedResultName": "Boutique Business Data"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Inventory",
+          "mode": "list",
+          "cachedResultName": "Inventory"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        240,
+        336
+      ],
+      "id": "63db62b4-0a37-4339-9e94-fd2e074a3ec4",
+      "name": "Get Inventory Data",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "YOUR_CREDENTIAL_ID",
+          "name": "Your googleSheetsOAuth2Api credential"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "model": "allam-2-7b",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
+      "typeVersion": 1,
+      "position": [
+        928,
+        128
+      ],
+      "id": "21b6f3f0-5edc-49b4-82c9-cfa7e6bf42c8",
+      "name": "Groq Chat Model",
+      "credentials": {
+        "groqApi": {
+          "id": "YOUR_CREDENTIAL_ID",
+          "name": "Your groqApi credential"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "numberInputs": 4
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        544,
+        -80
+      ],
+      "id": "7f63f44e-fe05-404b-84a4-8688d225e7bd",
+      "name": "Merge All Sheets Data"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Current date setup (YYYY-MM-DD)\nconst todayStr = new Date().toISOString().split('T')[0];\n\n// Get all combined items coming directly from Merge Node\nconst allItems = $input.all().map(i => i.json);\n\nlet totalSales = 0;\nlet totalOrders = 0;\nlet productQuantities = {};\n\nlet totalExpenses = 0;\nlet highestExpenseCategory = 'None';\nlet maxExpenseAmt = 0;\n\nlet totalPendingAmount = 0;\nlet pendingCustomersCount = 0;\nlet overduePaymentsCount = 0;\n\nlet lowStockProducts = [];\n\nallItems.forEach(item => {\n  // Process Sales Data\n  if (item['Sale ID']) {\n    const amount = Number(item['Total Amount']) || 0;\n    const qty = Number(item['Quantity']) || 0;\n    const prod = item['Product'] || 'Unknown';\n    \n    totalSales += amount;\n    totalOrders += 1;\n    productQuantities[prod] = (productQuantities[prod] || 0) + qty;\n  }\n\n  // Process Expense Data\n  if (item['Expense ID']) {\n    const amt = Number(item['Amount']) || 0;\n    const cat = item['Expense Category'] || 'General';\n    totalExpenses += amt;\n    \n    if (amt > maxExpenseAmt) {\n      maxExpenseAmt = amt;\n      highestExpenseCategory = cat;\n    }\n  }\n\n  // Process Payment Data\n  if (item['Payment ID']) {\n    const pendingAmt = Number(item['Pending Amount']) || 0;\n    const status = (item['Payment Status'] || '').toLowerCase();\n    const dueDate = item['Due Date'] || '';\n\n    if (pendingAmt > 0 || status === 'pending' || status === 'partially paid') {\n      totalPendingAmount += pendingAmt;\n      pendingCustomersCount++;\n    }\n\n    if (dueDate && dueDate < todayStr && status !== 'paid') {\n      overduePaymentsCount++;\n    }\n  }\n\n  // Process Inventory Data\n  if (item['Product ID']) {\n    const current = Number(item['Current Stock']) || 0;\n    const min = Number(item['Minimum Stock Level']) || 0;\n    \n    if (current <= min) {\n      lowStockProducts.push({\n        name: item['Product Name'] || 'Unknown',\n        stock: current,\n        minStock: min,\n        supplier: item['Supplier'] || 'N/A'\n      });\n    }\n  }\n});\n\n// Best Selling Product calculation\nlet bestSellingProduct = 'None';\nlet maxQty = 0;\nfor (const [prod, qty] of Object.entries(productQuantities)) {\n  if (qty > maxQty) {\n    maxQty = qty;\n    bestSellingProduct = prod;\n  }\n}\n\nconst avgOrderValue = totalOrders > 0 ? Math.round(totalSales / totalOrders) : 0;\nconst netPosition = totalSales - totalExpenses;\n\nreturn [{\n  json: {\n    reportDate: todayStr,\n    sales: {\n      totalSalesPKR: totalSales,\n      ordersCount: totalOrders,\n      avgOrderValuePKR: avgOrderValue,\n      bestSellingProduct: bestSellingProduct\n    },\n    expenses: {\n      totalExpensesPKR: totalExpenses,\n      highestCategory: highestExpenseCategory\n    },\n    position: {\n      netPositionPKR: netPosition\n    },\n    payments: {\n      outstandingPKR: totalPendingAmount,\n      pendingCustomers: pendingCustomersCount,\n      overdueCount: overduePaymentsCount\n    },\n    inventory: {\n      lowStockCount: lowStockProducts.length,\n      items: lowStockProducts\n    }\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        768,
+        -80
+      ],
+      "id": "69320215-f449-4fbe-8114-9ca4abc9b444",
+      "name": "Calculate Business Metrics"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=You are an AI Business Operations Assistant for a small Pakistani boutique business.\nAnalyze the provided business data metrics carefully.\nDo not invent or assume information that is not present in the data.\nKeep the report concise, professional, and easy for a small business owner to read on a mobile phone.\nUse PKR for all monetary values.\n\nPlease generate today's Daily Business Brief using this data:\n\nDate: {{ $json.reportDate }}\nTotal Sales: PKR {{ $json.sales.totalSalesPKR }}\nOrders: {{ $json.sales.ordersCount }}\nAverage Order Value: PKR {{ $json.sales.avgOrderValuePKR }}\nBest-Selling Product: {{ $json.sales.bestSellingProduct }}\n\nTotal Expenses: PKR {{ $json.expenses.totalExpensesPKR }}\nHighest Expense Category: {{ $json.expenses.highestCategory }}\n\nNet Position: PKR {{ $json.position.netPositionPKR }}\n\nOutstanding Payments: PKR {{ $json.payments.outstandingPKR }}\nPending Customers: {{ $json.payments.pendingCustomers }}\nOverdue Payments: {{ $json.payments.overdueCount }}\n\nLow Stock Count: {{ $json.inventory.lowStockCount }}\nLow Stock Items Details: {{ JSON.stringify($json.inventory.items) }}\n\nGenerate the brief strictly using this format:\n\n📊 DAILY BUSINESS BRIEF\nDate: [Date]\n\n💰 Sales\nTotal Sales: PKR XX,XXX\nOrders: XX\nAverage Order Value: PKR X,XXX\nBest-Selling Product: [Product Name]\n\n💸 Expenses\nTotal Expenses: PKR XX,XXX\nHighest Expense: [Category]\n\n📈 Business Position\nNet Position: PKR XX,XXX\n\n💳 Pending Payments\nOutstanding Amount: PKR XX,XXX\nPending Customers: XX\nOverdue Payments: XX\n\n📦 Inventory\nLow Stock Products: XX\n- [Product Name] — Current Stock: X (Min: X)\n\n⚠️ Important Issues\n- [Point 1 based strictly on data]\n- [Point 2 based strictly on data]\n\n✅ Recommended Actions\n- [Action 1]\n- [Action 2]",
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        992,
+        -80
+      ],
+      "id": "fbc36dd2-3761-457d-9787-37483d6f6dc9",
+      "name": "Generate Daily Brief (AI)"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.green-api.com/waInstanceYOUR_INSTANCE_ID/sendMessage/YOUR_API_TOKEN",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "chatId",
+              "value": "your-email@example.com"
+            },
+            {
+              "name": "message",
+              "value": "={{ $json.text }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1360,
+        -80
+      ],
+      "id": "7ee70eb2-82f4-4303-8aae-88e13e43c4ea",
+      "name": "Send WhatsApp Brief"
+    }
+  ],
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Get Sales Data",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Get Payment Data",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Get Expense Data",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Get Inventory Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Payment Data": {
+      "main": [
+        [
+          {
+            "node": "Merge All Sheets Data",
+            "type": "main",
+            "index": 2
+          }
+        ]
+      ]
+    },
+    "Get Sales Data": {
+      "main": [
+        [
+          {
+            "node": "Merge All Sheets Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Expense Data": {
+      "main": [
+        [
+          {
+            "node": "Merge All Sheets Data",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Get Inventory Data": {
+      "main": [
+        [
+          {
+            "node": "Merge All Sheets Data",
+            "type": "main",
+            "index": 3
+          }
+        ]
+      ]
+    },
+    "Groq Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Generate Daily Brief (AI)",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge All Sheets Data": {
+      "main": [
+        [
+          {
+            "node": "Calculate Business Metrics",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Calculate Business Metrics": {
+      "main": [
+        [
+          {
+            "node": "Generate Daily Brief (AI)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Daily Brief (AI)": {
+      "main": [
+        [
+          {
+            "node": "Send WhatsApp Brief",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}
